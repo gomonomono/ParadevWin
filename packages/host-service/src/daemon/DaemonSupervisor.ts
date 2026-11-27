@@ -26,6 +26,7 @@ import {
 	type SessionInfo,
 } from "@superset/pty-daemon/protocol";
 import { probeTrustdHealthy } from "@superset/pty-daemon/trustd-probe";
+import { ipcPathExists, toIpcPath } from "@superset/shared/ipc-path";
 import semver from "semver";
 import { DaemonClient } from "../terminal/DaemonClient/index.ts";
 import { EXPECTED_DAEMON_VERSION } from "./expected-version.ts";
@@ -180,7 +181,8 @@ export function ptyDaemonSocketPath(
 	// A cloud workspace sandbox keeps every per-boot file under one directory
 	// the boot runner clears, so a socket from the previous session never
 	// looks live on a restored disk.
-	if (env.SUPERSET_RUN_DIR) return path.join(env.SUPERSET_RUN_DIR, "ptyd.sock");
+	if (env.SUPERSET_RUN_DIR)
+		return toIpcPath(path.join(env.SUPERSET_RUN_DIR, "ptyd.sock"));
 	const home = env.SUPERSET_HOME_DIR;
 	// Hash the RESOLVED home so equivalent spellings of one custom home
 	// (trailing slash, relative segments) land on the same socket.
@@ -189,7 +191,7 @@ export function ptyDaemonSocketPath(
 			? organizationId
 			: `${organizationId}:${path.resolve(home)}`;
 	const shortId = createHash("sha256").update(key).digest("hex").slice(0, 12);
-	return path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`);
+	return toIpcPath(path.join(os.tmpdir(), `superset-ptyd-${shortId}.sock`));
 }
 
 /**
@@ -294,7 +296,7 @@ export class DaemonSupervisor {
 		await terminateProcessTreeAndGroups(instance.pid, "SIGTERM");
 		removePtyDaemonManifest(organizationId);
 		try {
-			if (fs.existsSync(instance.socketPath)) {
+			if (ipcPathExists(instance.socketPath)) {
 				fs.unlinkSync(instance.socketPath);
 			}
 		} catch {
@@ -1462,7 +1464,7 @@ async function waitForSocket(
 ): Promise<boolean> {
 	const deadline = Date.now() + timeoutMs;
 	while (Date.now() < deadline) {
-		if (fs.existsSync(socketPath)) {
+		if (ipcPathExists(socketPath)) {
 			if (await isSocketConnectable(socketPath, 200)) return true;
 		}
 		await new Promise((r) => setTimeout(r, 50));

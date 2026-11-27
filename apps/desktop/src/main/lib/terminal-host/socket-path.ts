@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
+import { toIpcPath } from "@superset/shared/ipc-path";
 
 export function terminalHostSocketPath(
 	home: string,
 	temporaryRoot = tmpdir(),
 ): string {
 	const path = join(home, "terminal-host.sock");
+	if (process.platform === "win32") return toIpcPath(path);
 	// Darwin limits Unix socket paths to 104 bytes, including the terminator.
 	if (Buffer.byteLength(path) < 104) return path;
 	const id = createHash("sha256")

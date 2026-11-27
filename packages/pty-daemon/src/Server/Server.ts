@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isWindowsPipePath } from "@superset/shared/ipc-path";
 import { terminalColorsSchema } from "@superset/shared/terminal-colors";
 import type { Conn, HandlerCtx } from "../handlers/index.ts";
 import {
@@ -109,6 +110,16 @@ export class Server {
 	}
 
 	async listen(): Promise<void> {
+		if (isWindowsPipePath(this.opts.socketPath)) {
+			await new Promise<void>((resolve, reject) => {
+				this.server.once("error", reject);
+				this.server.listen(this.opts.socketPath, () => {
+					this.server.off("error", reject);
+					resolve();
+				});
+			});
+			return;
+		}
 		const dir = path.dirname(this.opts.socketPath);
 		fs.mkdirSync(dir, { recursive: true });
 		// Stale-socket cleanup: remove any prior socket file at this path.

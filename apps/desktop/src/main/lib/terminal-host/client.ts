@@ -30,6 +30,7 @@ import {
 	isPositiveInteger,
 	signalProcessTreeAndGroups,
 } from "@superset/pty-daemon/process-tree";
+import { ipcPathExists } from "@superset/shared/ipc-path";
 import { app } from "electron";
 import { SUPERSET_HOME_DIR } from "../app-environment";
 import { throwIfAborted } from "../terminal/abort";
@@ -302,11 +303,11 @@ export class TerminalHostClient extends EventEmitter {
 		this.connectionState = ConnectionState.CONNECTING;
 
 		try {
-			const socketPathExisted = existsSync(SOCKET_PATH);
+			const socketPathExisted = ipcPathExists(SOCKET_PATH);
 			const connected = await this.tryConnectControl();
 			if (!connected) {
 				this.resetConnectionState({ emitDisconnected: false });
-				if (!socketPathExisted && !existsSync(SOCKET_PATH)) {
+				if (!socketPathExisted && !ipcPathExists(SOCKET_PATH)) {
 					return false;
 				}
 				throw new Error(
@@ -362,7 +363,7 @@ export class TerminalHostClient extends EventEmitter {
 			return true;
 		}
 
-		if (!existsSync(SOCKET_PATH)) {
+		if (!ipcPathExists(SOCKET_PATH)) {
 			return false;
 		}
 
@@ -578,7 +579,7 @@ export class TerminalHostClient extends EventEmitter {
 
 	private async tryConnectControl(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!ipcPathExists(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -626,7 +627,7 @@ export class TerminalHostClient extends EventEmitter {
 
 	private async tryConnectStream(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!ipcPathExists(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -992,7 +993,7 @@ export class TerminalHostClient extends EventEmitter {
 	}: {
 		killSessions?: boolean;
 	} = {}): Promise<void> {
-		if (!existsSync(SOCKET_PATH)) return;
+		if (!ipcPathExists(SOCKET_PATH)) return;
 
 		const token = this.readAuthToken();
 
@@ -1087,7 +1088,7 @@ export class TerminalHostClient extends EventEmitter {
 		const timeoutMs = 2000;
 
 		while (Date.now() - startTime < timeoutMs) {
-			if (!existsSync(SOCKET_PATH)) return;
+			if (!ipcPathExists(SOCKET_PATH)) return;
 			const live = await this.isSocketLive();
 			if (!live) return;
 			await this.sleep(100);
@@ -1104,7 +1105,7 @@ export class TerminalHostClient extends EventEmitter {
 	 */
 	private isSocketLive(): Promise<boolean> {
 		return new Promise((resolve) => {
-			if (!existsSync(SOCKET_PATH)) {
+			if (!ipcPathExists(SOCKET_PATH)) {
 				resolve(false);
 				return;
 			}
@@ -1186,7 +1187,7 @@ export class TerminalHostClient extends EventEmitter {
 	private async spawnDaemon(): Promise<void> {
 		// Check if socket is live first - this is the authoritative check
 		// PID file can be stale if daemon crashed and PID was reused by another process
-		if (existsSync(SOCKET_PATH)) {
+		if (ipcPathExists(SOCKET_PATH)) {
 			const isLive = await this.isSocketLive();
 			if (isLive) {
 				if (DEBUG_CLIENT) {

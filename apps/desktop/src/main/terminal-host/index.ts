@@ -24,6 +24,7 @@ import {
 } from "node:fs";
 import { createServer, type Server, Socket } from "node:net";
 import { join } from "node:path";
+import { ipcPathExists } from "@superset/shared/ipc-path";
 import { SUPERSET_HOME_DIR } from "../lib/app-environment";
 import { isTerminalSpawnFailedError } from "../lib/terminal/errors";
 import {
@@ -668,7 +669,7 @@ function handleConnection(socket: Socket) {
  */
 function isSocketLive(): Promise<boolean> {
 	return new Promise((resolve) => {
-		if (!existsSync(SOCKET_PATH)) {
+		if (!ipcPathExists(SOCKET_PATH)) {
 			resolve(false);
 			return;
 		}
@@ -710,7 +711,7 @@ async function startServer(): Promise<void> {
 
 	// Check if socket is live before removing it
 	// This prevents orphaning a running daemon
-	if (existsSync(SOCKET_PATH)) {
+	if (ipcPathExists(SOCKET_PATH)) {
 		const isLive = await isSocketLive();
 		if (isLive) {
 			log("error", "Another daemon is already running and responsive");
@@ -809,7 +810,7 @@ async function stopServer(): Promise<void> {
 	});
 
 	try {
-		if (existsSync(SOCKET_PATH)) unlinkSync(SOCKET_PATH);
+		if (ipcPathExists(SOCKET_PATH)) unlinkSync(SOCKET_PATH);
 		if (existsSync(PID_PATH)) unlinkSync(PID_PATH);
 	} catch {
 		// Best effort cleanup
