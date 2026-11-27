@@ -1,4 +1,5 @@
 import os from "node:os";
+import { resolveWindowsDefaultShell } from "@superset/shared/windows-shell";
 
 type ShellEnvSource = Record<string, string | undefined>;
 
@@ -52,7 +53,7 @@ export function resolveConfiguredShell(
 	const platform = options.platform ?? process.platform;
 
 	if (platform === "win32") {
-		return normalizeShellPath(env.COMSPEC) ?? "cmd.exe";
+		return resolveWindowsDefaultShell(env);
 	}
 
 	const accountShell =

@@ -277,6 +277,14 @@ function spawnCleanShellEnv(): Promise<Record<string, string>> {
 	});
 }
 
+function windowsProcessEnv(): Record<string, string> {
+	const env: Record<string, string> = {};
+	for (const [key, value] of Object.entries(process.env)) {
+		if (typeof value === "string") env[key] = value;
+	}
+	return env;
+}
+
 let cache: Record<string, string> | null = null;
 let cacheTime = 0;
 
@@ -287,7 +295,11 @@ export async function getStrictShellEnvironment(): Promise<
 		return { ...cache };
 	}
 
-	const env = await spawnCleanShellEnv();
+	// Windows has no login shell: a GUI app already inherits the full user env.
+	const env =
+		process.platform === "win32"
+			? windowsProcessEnv()
+			: await spawnCleanShellEnv();
 	cache = env;
 	cacheTime = Date.now();
 	return { ...cache };

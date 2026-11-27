@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { getShellEnv } from "@superset/agent-setup/shell-wrappers";
 import { addPublicEnvAliases } from "@superset/shared/public-env";
+import { resolveWindowsDefaultShell } from "@superset/shared/windows-shell";
 import defaultShell from "default-shell";
 import { env } from "shared/env.shared";
 
@@ -67,15 +68,13 @@ export function normalizeDefaultShell(
 }
 
 export function getDefaultShell(): string {
+	if (os.platform() === "win32") {
+		return resolveWindowsDefaultShell();
+	}
+
 	const resolvedDefaultShell = normalizeDefaultShell(defaultShell);
 	if (resolvedDefaultShell) {
 		return resolvedDefaultShell;
-	}
-
-	const platform = os.platform();
-
-	if (platform === "win32") {
-		return process.env.COMSPEC || "powershell.exe";
 	}
 
 	if (process.env.SHELL) {

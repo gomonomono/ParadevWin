@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		"./ipc-path": "./src/ipc-path.ts",
+		"./windows-shell": "./src/windows-shell.ts",
 		"./legacy-integration-connect": "./src/legacy-integration-connect/index.ts",
 		"./domain-move": "./src/domain-move/index.ts",
 		"./oauth-resource": "./src/oauth-resource/index.ts",

@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { SHELL_EXIT_MARKER_SCRIPT } from "@superset/shared/shell-exit-marker";
+import { isPowerShell } from "@superset/shared/windows-shell";
 import {
 	type ResolveConfiguredShellOptions,
 	resolveConfiguredShell,
@@ -163,6 +164,10 @@ export function getShellLaunchArgs(params: ShellLaunchParams): string[] {
 
 	if (shellName === "sh" || shellName === "ksh") {
 		return ["-l"];
+	}
+
+	if (isPowerShell(shell)) {
+		return ["-NoLogo"];
 	}
 
 	return [];

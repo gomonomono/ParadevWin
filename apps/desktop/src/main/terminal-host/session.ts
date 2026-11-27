@@ -11,6 +11,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { Socket } from "node:net";
 import * as path from "node:path";
+import { resolveWindowsDefaultShell } from "@superset/shared/windows-shell";
 import {
 	getCommandShellArgs,
 	getShellArgs,
@@ -1241,7 +1242,7 @@ export class Session {
 	 */
 	private getDefaultShell(): string {
 		if (process.platform === "win32") {
-			return process.env.COMSPEC || "cmd.exe";
+			return resolveWindowsDefaultShell();
 		}
 		return process.env.SHELL || "/bin/zsh";
 	}
