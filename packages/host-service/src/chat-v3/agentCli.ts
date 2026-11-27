@@ -1,5 +1,12 @@
 import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
+import {
+	accessSync,
+	constants,
+	type Dirent,
+	readdirSync,
+	readFileSync,
+	statSync,
+} from "node:fs";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { getBinDir } from "@superset/agent-setup";
@@ -28,21 +35,83 @@ export function isExecutableFile(path: string): boolean {
 }
 
 const WIN32_DIRECT_EXEC_EXTENSIONS = [".exe", ".com"];
+const NPM_SHIM_PACKAGE = /%dp0%\\node_modules\\((?:@[^\\]+\\)?[^\\]+)\\/i;
+const SHIM_SEARCH_DEPTH = 8;
 
 function candidateNames(binary: string): string[] {
 	if (process.platform !== "win32") return [binary];
 	return WIN32_DIRECT_EXEC_EXTENSIONS.map((ext) => binary + ext);
 }
 
+// Windows keeps the variable as "Path", and a copied env is case-sensitive.
+function pathValue(env: NodeJS.ProcessEnv): string {
+	if (env.PATH !== undefined) return env.PATH;
+	const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH");
+	return (key && env[key]) || "";
+}
+
+function findFileBelow(
+	dir: string,
+	fileName: string,
+	depth: number,
+): string | null {
+	let entries: Dirent[];
+	try {
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch {
+		return null;
+	}
+	const match = entries.find(
+		(entry) =>
+			entry.isFile() && entry.name.toLowerCase() === fileName.toLowerCase(),
+	);
+	if (match) return join(dir, match.name);
+	if (depth === 0) return null;
+	for (const entry of entries) {
+		if (!entry.isDirectory()) continue;
+		const found = findFileBelow(join(dir, entry.name), fileName, depth - 1);
+		if (found) return found;
+	}
+	return null;
+}
+
+// npm installs a .cmd launcher; Node cannot run it without a shell, so use
+// the native binary that the package ships instead.
+function nativeBinaryFromNpmShim(
+	dir: string,
+	binary: string,
+): string | null {
+	let script: string;
+	try {
+		script = readFileSync(join(dir, `${binary}.cmd`), "utf8");
+	} catch {
+		return null;
+	}
+	const packagePath = script.match(NPM_SHIM_PACKAGE)?.[1];
+	if (!packagePath) return null;
+	return findFileBelow(
+		join(dir, "node_modules", packagePath),
+		`${binary}.exe`,
+		SHIM_SEARCH_DEPTH,
+	);
+}
+
 export function findOnPath(
 	binary: string,
 	env: NodeJS.ProcessEnv,
 ): string | null {
-	for (const dir of (env.PATH ?? "").split(delimiter)) {
-		if (!dir) continue;
+	const dirs = pathValue(env)
+		.split(delimiter)
+		.filter((dir) => dir);
+	for (const dir of dirs) {
 		for (const name of candidateNames(binary)) {
 			if (isExecutableFile(join(dir, name))) return join(dir, name);
 		}
+	}
+	if (process.platform !== "win32") return null;
+	for (const dir of dirs) {
+		const native = nativeBinaryFromNpmShim(dir, binary);
+		if (native) return native;
 	}
 	return null;
 }
