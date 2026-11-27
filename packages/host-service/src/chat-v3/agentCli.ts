@@ -7,6 +7,7 @@ import {
 	readFileSync,
 	statSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { getBinDir } from "@superset/agent-setup";
@@ -48,6 +49,14 @@ function pathValue(env: NodeJS.ProcessEnv): string {
 	if (env.PATH !== undefined) return env.PATH;
 	const key = Object.keys(env).find((name) => name.toUpperCase() === "PATH");
 	return (key && env[key]) || "";
+}
+
+// Installers put agents here without always adding the folder to Path.
+function windowsInstallDirs(env: NodeJS.ProcessEnv): string[] {
+	const home = env.USERPROFILE ?? homedir();
+	const dirs = [join(home, ".local", "bin")];
+	if (env.APPDATA) dirs.push(join(env.APPDATA, "npm"));
+	return dirs;
 }
 
 function findFileBelow(
@@ -103,6 +112,13 @@ export function findOnPath(
 	const dirs = pathValue(env)
 		.split(delimiter)
 		.filter((dir) => dir);
+	if (process.platform === "win32") {
+		for (const dir of windowsInstallDirs(env)) {
+			if (!dirs.some((entry) => entry.toLowerCase() === dir.toLowerCase())) {
+				dirs.push(dir);
+			}
+		}
+	}
 	for (const dir of dirs) {
 		for (const name of candidateNames(binary)) {
 			if (isExecutableFile(join(dir, name))) return join(dir, name);
